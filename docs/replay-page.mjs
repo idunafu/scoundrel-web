@@ -1,4 +1,4 @@
-import { CARDS, Game, ROOM_SIZE, SKIP_ROOM } from "./game.mjs";
+import { CARDS, Game, ROOM_SIZE, SKIP_ROOM } from "./game.mjs?v=2";
 import { decodeReplay } from "./replay.mjs";
 
 const form = document.querySelector("#replay-form");

@@ -6,8 +6,8 @@
   <meta name="description" content="ひとり用のダンジョンカードゲーム。">
   <meta name="theme-color" content="#141219">
   <title>Scoundrel | ダンジョンカードゲーム</title>
-  <link rel="stylesheet" href="./style.css?v=3">
-  <script type="module" src="./app.mjs?v=4"></script>
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script type="module" src="./app.mjs?v=5"></script>
 </head>
 <body>
   <header class="masthead">
@@ -94,6 +94,37 @@
             <li><span aria-hidden="true">♥</span> 回復薬</li>
           </ul>
         </aside>
+
+        <section class="stats card-inventory" aria-labelledby="inventory-title">
+          <h2 id="inventory-title">カード内訳</h2>
+          <details class="card-pile" data-pile="discard">
+            <summary>捨て札 <strong class="pile-count"></strong></summary>
+            <ul class="pile-cards"></ul>
+            <p class="pile-empty">なし</p>
+          </details>
+          <details class="card-pile" data-pile="avoided">
+            <summary>山札の底の回避札 <strong class="pile-count"></strong></summary>
+            <ul class="pile-cards"></ul>
+            <p class="pile-empty">なし</p>
+          </details>
+          <h3>山札に残っているカード</h3>
+          <p class="inventory-note">底の回避札も含みます。</p>
+          <details class="card-pile" data-pile="monster">
+            <summary>モンスター <strong class="pile-count"></strong></summary>
+            <ul class="pile-cards"></ul>
+            <p class="pile-empty">なし</p>
+          </details>
+          <details class="card-pile" data-pile="potion">
+            <summary>回復薬 <strong class="pile-count"></strong></summary>
+            <ul class="pile-cards"></ul>
+            <p class="pile-empty">なし</p>
+          </details>
+          <details class="card-pile" data-pile="weapon">
+            <summary>武器 <strong class="pile-count"></strong></summary>
+            <ul class="pile-cards"></ul>
+            <p class="pile-empty">なし</p>
+          </details>
+        </section>
       </div>
     </div>
   </main>
@@ -107,7 +138,7 @@
     <ul>
       <li>部屋では最大3枚を処理します。残ったカードは同じ位置に残り、空いた位置に山札から札が補充されます。</li>
       <li>♣と♠は敵です。素手ではランク分のダメージを受けます。武器で戦うと、武器のランク分だけダメージが減ります。</li>
-      <li>♦は武器です。装備を替えるとすべての敵と戦えます。その武器で敵を倒した後は、最後に倒した敵と同じかそれ以下のランクの敵だけに使えます。</li>
+      <li>♦は武器です。その武器で敵を倒した後は、最後に倒した敵と同じかそれ以下のランクの敵だけに使えます。装備を替えると、古い武器とそれで倒した敵が捨て札になり、新しい武器ですべての敵と戦えます。</li>
       <li>♥は回復薬です。各部屋の最初の1枚だけがランク分のライフを回復します。ライフは最大20です。</li>
       <li>4枚そろった部屋は、最初のカードを選ぶ前に回避できます。回避したカードは山札の末尾に戻り、次の部屋では続けて回避できません。</li>
       <li>勝利スコアは残りライフです。最後の札が回復薬でライフが20なら、薬のランクを加えます。敗北スコアは残った敵のランク合計の負値です。</li>

@@ -23,6 +23,8 @@ export const CARDS = Object.freeze([
 
 export class Game {
   #dungeon;
+  #discard = [];
+  #avoidedCount = 0;
   #room = Array(ROOM_SIZE).fill(0);
   #health = MAX_HEALTH;
   #weapon = 0;
@@ -54,6 +56,7 @@ export class Game {
     for (let slot = 0; slot < ROOM_SIZE && this.#dungeon.length; slot += 1) {
       if (this.#room[slot] === 0) this.#room[slot] = this.#dungeon.shift();
     }
+    this.#avoidedCount = Math.min(this.#avoidedCount, this.#dungeon.length);
     const count = this.#room.filter(Boolean).length;
     if (count > 0) this.#potionUsed = false;
     this.#picksRemaining = Math.min(ROOM_SIZE - 1, count);
@@ -97,6 +100,14 @@ export class Game {
     };
   }
 
+  cardPiles() {
+    return {
+      discard: [...this.#discard],
+      avoided: this.#dungeon.slice(this.#dungeon.length - this.#avoidedCount),
+      dungeon: [...this.#dungeon],
+    };
+  }
+
   step(action) {
     if (
       !Number.isInteger(action) || action < 0 || action > SKIP_ROOM ||
@@ -106,7 +117,9 @@ export class Game {
     }
 
     if (action === SKIP_ROOM) {
+      // All avoided cards occupy a contiguous segment at the bottom of the deck.
       this.#dungeon.push(...this.#room);
+      this.#avoidedCount += ROOM_SIZE;
       this.#room.fill(0);
       this.#openRoom(false);
       return;
@@ -127,15 +140,21 @@ export class Game {
         this.#weaponMonsters.push(id);
         this.#weaponLimit = rank;
         damage = Math.max(0, rank - CARDS[this.#weapon].rank);
+      } else {
+        this.#discard.push(id);
       }
       this.#health = Math.max(0, this.#health - damage);
     } else if (kind === "weapon") {
+      if (this.#weapon) this.#discard.push(this.#weapon, ...this.#weaponMonsters);
       this.#weapon = id;
       this.#weaponLimit = MAX_MONSTER_RANK;
       this.#weaponMonsters = [];
-    } else if (!this.#potionUsed) {
-      this.#health = Math.min(MAX_HEALTH, this.#health + rank);
-      this.#potionUsed = true;
+    } else {
+      this.#discard.push(id);
+      if (!this.#potionUsed) {
+        this.#health = Math.min(MAX_HEALTH, this.#health + rank);
+        this.#potionUsed = true;
+      }
     }
 
     if (this.#health === 0) {

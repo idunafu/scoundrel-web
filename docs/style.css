@@ -104,10 +104,15 @@ a.button { display: inline-flex; align-items: center; text-decoration: none; }
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 17.5rem);
+  grid-template-areas: "room status" "room inventory";
+  grid-template-rows: auto 1fr;
   align-items: start;
   gap: 1rem;
   padding-bottom: 2rem;
 }
+.layout > .board { grid-area: room; }
+.sidebar { grid-area: status; }
+.card-inventory { grid-area: inventory; min-width: 0; }
 .board, .stats {
   border-radius: 0.7rem;
   border: 1px solid var(--border);
@@ -314,6 +319,48 @@ h2 { font-size: 1.15rem; }
 }
 .legend span { color: var(--gold); }
 
+.card-inventory h2 { margin-bottom: 0.55rem; }
+.card-inventory h3 { margin: 0.85rem 0 0.2rem; font-size: 0.95rem; }
+.inventory-note, .pile-empty { color: var(--muted); font-size: 0.875rem; }
+.inventory-note { margin-bottom: 0.65rem; line-height: 1.45; }
+.card-pile { border-top: 1px solid var(--border); }
+.card-pile summary {
+  position: relative;
+  padding: 0.65rem 3.5rem 0.65rem 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.card-pile summary::marker { color: var(--gold); }
+.card-pile summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pile-count {
+  position: absolute;
+  inset-inline-end: 0;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+.pile-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  padding: 0.1rem 0 0.65rem;
+  list-style: none;
+}
+.pile-cards:empty { display: none; }
+.pile-cards:not(:empty) + .pile-empty { display: none; }
+.pile-cards li {
+  padding: 0.15rem 0.35rem;
+  border: 1px solid #aa9077;
+  border-radius: 0.25rem;
+  background: #eedbc2;
+  color: #30263a;
+  font: 700 0.9375rem / 1.25 var(--display);
+  white-space: nowrap;
+}
+.pile-cards [data-kind="weapon"] { color: #743e18; }
+.pile-cards [data-kind="potion"] { color: #8d2e41; }
+.pile-empty { padding-bottom: 0.65rem; }
+
 dialog {
   width: min(39rem, calc(100% - 2rem));
   max-height: calc(100% - 2rem);
@@ -341,15 +388,19 @@ dialog li { margin-top: 0.55rem; }
 
 @media (max-width: 800px) {
   .shell { width: calc(100% - 32px); }
-  .layout { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
-  .sidebar { grid-row: 1; }
-  .stats {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "status" "room" "inventory";
+    grid-template-rows: auto;
+    align-items: stretch;
+  }
+  .sidebar .stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.45rem 0.9rem;
     padding: 0.75rem 1rem;
   }
-  .stats h2 { grid-column: 1 / -1; }
+  .sidebar .stats h2 { grid-column: 1 / -1; }
   .stats-section { margin: 0; padding-top: 0.45rem; }
   .stat-heading { flex-wrap: wrap; }
   .legend { padding-bottom: 0; }
@@ -359,7 +410,7 @@ dialog li { margin-top: 0.55rem; }
   .shell { width: calc(100% - 24px); }
   .hero { min-height: 160px; margin-block: 0.8rem 1rem; background-position: 58% center; }
   .layout { gap: 0.7rem; }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sidebar .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .compact-stats { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board { padding: 0.75rem; }
   .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }

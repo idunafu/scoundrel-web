@@ -1,4 +1,4 @@
-import { SKIP_ROOM } from "./game.mjs";
+import { SKIP_ROOM } from "./game.mjs?v=2";
 
 const prefix = "SC1.";
 

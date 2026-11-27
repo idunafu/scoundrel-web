@@ -14,7 +14,7 @@ DEALS = (
     else PROJECT / "dist/all-policies-52003/solvable-unsolved-deals.json"
 )
 sys.path.insert(0, str(PROJECT / "src"))
-from scoundrel import Simulator
+from scoundrel import SKIP_ROOM, Simulator
 
 
 def observe(game):
@@ -27,15 +27,29 @@ def observe(game):
     }
 
 
+def card_piles(game, avoided_ids):
+    state = game.snapshot()
+    return {
+        "discard": state.discard,
+        "avoided": [card for card in state.dungeon if card in avoided_ids],
+        "dungeon": state.dungeon,
+    }
+
+
 def replay(deal_id, deck, actions):
     game = Simulator(deck=deck)
+    avoided_ids = set()
     observations = [observe(game)]
+    piles = [card_piles(game, avoided_ids)]
     for turn, action in enumerate(actions, start=1):
         if action not in game.legal_actions():
             raise AssertionError(f"{deal_id}, turn {turn}, illegal action {action} in Python")
+        if action == SKIP_ROOM:
+            avoided_ids.update(game.observe().room)
         game.step(action)
         observations.append(observe(game))
-    return {"id": deal_id, "deck": deck, "actions": actions, "observations": observations}
+        piles.append(card_piles(game, avoided_ids))
+    return {"id": deal_id, "deck": deck, "actions": actions, "observations": observations, "piles": piles}
 
 
 def main():

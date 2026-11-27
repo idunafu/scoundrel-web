@@ -162,7 +162,11 @@ try {
   assert.ok(Number.parseFloat(kindSize) >= 18);
   await mobile.locator("#avoid").tap();
   assert.equal(await mobile.locator("#avoid").isEnabled(), false);
-  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, and exported replays match. Clipboard, random deal, and separate replay tab verified.`);
+  const avoidedPile = mobile.locator('[data-pile="avoided"]');
+  await avoidedPile.locator("summary").tap();
+  assert.equal(await avoidedPile.getByRole("listitem").count(), 4);
+  assert.equal(await avoidedPile.getByRole("listitem").first().isVisible(), true);
+  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, card piles, and exported replays match. Clipboard, random deal, and separate replay tab verified.`);
 } finally {
   await browser?.close();
   server.close();
@@ -231,7 +235,7 @@ async function checkReplayPage(page, gameUrl, trace, seed, code) {
 }
 
 function verifyReplay(page, trace, seed, checkUI) {
-  return page.evaluate(async ({ trace: { id, deck, actions: sequence, observations }, seed, checkUI }) => {
+  return page.evaluate(async ({ trace: { id, deck, actions: sequence, observations, piles }, seed, checkUI }) => {
     const { CARDS, Game } = await import(new URL("./game.mjs", location.href).href);
     const replayCode = document.querySelector("#replay-code");
     const actions = [...document.querySelectorAll("button[data-action]")];
@@ -239,6 +243,11 @@ function verifyReplay(page, trace, seed, checkUI) {
     const cardCorners = [...document.querySelectorAll(".slot .card-corner:first-child")];
     const text = (selector) => document.querySelector(selector).textContent;
     const cardLabel = (id) => id ? CARDS[id].label + CARDS[id].suit : "";
+    const pileViews = [...document.querySelectorAll("[data-pile]")].map((pile) => ({
+      name: pile.dataset.pile,
+      count: pile.querySelector(".pile-count"),
+      list: pile.querySelector(".pile-cards"),
+    }));
 
     function compare(actual, expected, context) {
       for (const [key, value] of Object.entries(expected)) {
@@ -263,6 +272,29 @@ function verifyReplay(page, trace, seed, checkUI) {
         score: document.querySelector("#result").hidden ? null : Number(text("#score")),
         outcome: document.querySelector("#result").hidden ? null : text("#outcome"),
       };
+    }
+
+    function verifyPiles(expected, context) {
+      compare(game.cardPiles(), expected, context);
+      if (!checkUI) return;
+      const orderedDungeon = [...expected.dungeon].sort((first, second) => first - second);
+      const expectedLists = {
+        discard: expected.discard,
+        avoided: expected.avoided,
+        monster: orderedDungeon.filter((id) => CARDS[id].kind === "monster"),
+        potion: orderedDungeon.filter((id) => CARDS[id].kind === "potion"),
+        weapon: orderedDungeon.filter((id) => CARDS[id].kind === "weapon"),
+      };
+      for (const { name, count, list } of pileViews) {
+        const cards = expectedLists[name];
+        compare({
+          count: count.textContent,
+          cards: [...list.children].map((item) => item.textContent),
+        }, {
+          count: `${cards.length} 枚`,
+          cards: cards.map(cardLabel),
+        }, `${context} (UI ${name})`);
+      }
     }
 
     function verify(game, expected, context) {
@@ -290,6 +322,7 @@ function verifyReplay(page, trace, seed, checkUI) {
 
     const game = new Game(deck);
     verify(game, observations[0], `Deal ${id}, start`);
+    verifyPiles(piles[0], `Deal ${id}, start`);
     sequence.forEach((action, index) => {
       const context = `Deal ${id}, turn ${index + 1}, action ${action}`;
       const expected = observations[index + 1];
@@ -297,6 +330,7 @@ function verifyReplay(page, trace, seed, checkUI) {
       game.step(action);
       if (checkUI) buttonByAction.get(action).click();
       verify(game, expected, context);
+      verifyPiles(piles[index + 1], context);
     });
     if (!checkUI) return;
 

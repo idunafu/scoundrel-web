@@ -1,4 +1,4 @@
-import { CARDS, Game, MAX_HEALTH, MAX_MONSTER_RANK, ROOM_SIZE, SKIP_ROOM } from "./game.mjs";
+import { CARDS, Game, MAX_HEALTH, MAX_MONSTER_RANK, ROOM_SIZE, SKIP_ROOM } from "./game.mjs?v=2";
 import { encodeReplay } from "./replay.mjs";
 
 const kindLabels = { monster: "敵", weapon: "武器", potion: "回復薬" };
@@ -23,6 +23,10 @@ const status = {
   score: document.querySelector("#score"),
   announcement: document.querySelector("#announcement"),
 };
+const pileViews = new Map(Array.from(document.querySelectorAll("[data-pile]"), (pile) => [
+  pile.dataset.pile,
+  { count: pile.querySelector(".pile-count"), cards: pile.querySelector(".pile-cards") },
+]));
 
 const slots = Array.from({ length: ROOM_SIZE }, (_, slot) => {
   const node = document.querySelector("#card-template").content.firstElementChild.cloneNode(true);
@@ -86,8 +90,29 @@ function renderSlot(slot, index, state) {
   slot.primary.disabled = !state.legalActions.includes(index);
 }
 
+function renderCardPiles({ discard, avoided, dungeon }) {
+  const remaining = { monster: [], potion: [], weapon: [] };
+  for (const id of dungeon.sort((first, second) => first - second)) {
+    remaining[CARDS[id].kind].push(id);
+  }
+
+  for (const [pile, ids] of Object.entries({ discard, avoided, ...remaining })) {
+    const view = pileViews.get(pile);
+    view.count.textContent = `${ids.length} 枚`;
+    const cards = ids.map((id) => {
+      const { label, suit, kind } = CARDS[id];
+      const item = document.createElement("li");
+      item.dataset.kind = kind;
+      item.textContent = label + suit;
+      return item;
+    });
+    view.cards.replaceChildren(...cards);
+  }
+}
+
 function render(state) {
   slots.forEach((slot, index) => renderSlot(slot, index, state));
+  renderCardPiles(game.cardPiles());
   status.picks.textContent = state.done ? "探索終了" : `あと ${state.picksRemaining} 枚`;
   status.health.textContent = `${state.health} / ${MAX_HEALTH}`;
   status.healthMeter.value = state.health;
