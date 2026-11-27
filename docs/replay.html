@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Scoundrel のリプレイコードから配札番号と操作順を確認できます。">
+  <meta name="theme-color" content="#141219">
+  <title>リプレイ確認 | Scoundrel</title>
+  <link rel="stylesheet" href="./style.css?v=3">
+  <script type="module" src="./replay-page.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">♠</span> Scoundrel</div>
+    </div>
+  </header>
+
+  <main class="shell replay-page">
+    <h1>リプレイ確認</h1>
+    <form class="board replay-form" id="replay-form">
+      <label for="replay-input">リプレイコード</label>
+      <textarea id="replay-input" rows="3" placeholder="SC1. で始まるコードを貼り付け" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="replay-status" required></textarea>
+      <button class="button button-gold" type="submit">確認する</button>
+      <p id="replay-status" role="status"></p>
+    </form>
+
+    <section class="board replay-details" id="replay-details" aria-labelledby="replay-deal" hidden>
+      <div class="board-heading">
+        <h2 id="replay-deal" tabindex="-1"></h2>
+        <p class="picks" id="replay-count"></p>
+      </div>
+      <p class="replay-note" id="replay-note" hidden></p>
+      <ol class="replay-steps" id="replay-steps" aria-label="操作順"></ol>
+    </section>
+  </main>
+</body>
+</html>

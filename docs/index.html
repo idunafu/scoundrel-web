@@ -6,14 +6,17 @@
   <meta name="description" content="ひとり用のダンジョンカードゲーム。">
   <meta name="theme-color" content="#141219">
   <title>Scoundrel | ダンジョンカードゲーム</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs?v=2"></script>
+  <link rel="stylesheet" href="./style.css?v=3">
+  <script type="module" src="./app.mjs?v=3"></script>
 </head>
 <body>
   <header class="masthead">
     <div class="shell masthead-inner">
       <div class="brand"><span class="brand-mark" aria-hidden="true">♠</span> Scoundrel</div>
-      <button class="button button-quiet" id="show-rules" type="button">遊び方</button>
+      <div class="masthead-actions">
+        <a class="button button-quiet" href="./replay.html" target="_blank" rel="noopener">リプレイ確認<span class="visually-hidden">（別タブで開く）</span></a>
+        <button class="button button-quiet" id="show-rules" type="button">遊び方</button>
+      </div>
     </div>
   </header>
 

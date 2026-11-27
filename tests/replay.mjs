@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CARDS, ROOM_SIZE } from "../docs/game.mjs";
+import { CARDS, ROOM_SIZE, SKIP_ROOM } from "../docs/game.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const reference = fileURLToPath(new URL("./reference.py", import.meta.url));
@@ -23,7 +23,10 @@ const mimeTypes = {
   ".json": "application/json",
   ".webp": "image/webp",
 };
-const assets = new Set(["index.html", "style.css", "app.mjs", "game.mjs", "puzzles.json", "dungeon.webp"]);
+const assets = new Set([
+  "index.html", "style.css", "app.mjs", "game.mjs", "puzzles.json", "dungeon.webp",
+  "replay.html", "replay.mjs", "replay-page.mjs",
+]);
 const server = createServer(async (request, response) => {
   const { pathname } = new URL(request.url, "http://localhost");
   const file = (pathname.startsWith(prefix) ? pathname.slice(prefix.length) : pathname.slice(1)) || "index.html";
@@ -131,6 +134,8 @@ try {
   await page.getByText("コピーしました。", { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
 
+  await checkReplayPage(page, base + prefix, lastDeal, publicData.seed, code);
+
   await page.evaluate(() => {
     navigator.clipboard.writeText = async () => { throw new DOMException("Blocked", "NotAllowedError"); };
   });
@@ -150,10 +155,60 @@ try {
   assert.ok(Number.parseFloat(kindSize) >= 18);
   await mobile.locator("#avoid").tap();
   assert.equal(await mobile.locator("#avoid").isEnabled(), false);
-  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, and exported replays match. Clipboard and random deal verified.`);
+  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, and exported replays match. Clipboard, random deal, and separate replay tab verified.`);
 } finally {
   await browser?.close();
   server.close();
+}
+
+async function checkReplayPage(page, gameUrl, trace, seed, code) {
+  const legacyCode = (payload) => "SC1." + Buffer.from(JSON.stringify(payload)).toString("base64url");
+  assert.equal(code, legacyCode({ seed, dealId: trace.id, actions: trace.actions }));
+
+  const [viewer] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: /リプレイ確認/ }).click(),
+  ]);
+  try {
+    await viewer.getByRole("heading", { name: "リプレイ確認" }).waitFor();
+    assert.equal(viewer.url(), gameUrl + "replay.html");
+    assert.equal(page.url(), gameUrl);
+    assert.equal(await page.getByLabel("リプレイコード").inputValue(), code);
+
+    await viewer.setViewportSize({ width: 360, height: 800 });
+    const input = viewer.getByLabel("リプレイコード");
+    const check = viewer.getByRole("button", { name: "確認する" });
+    await input.fill(` \n${code.slice(0, 70)}\n${code.slice(70)}\n`);
+    await check.click();
+    await viewer.getByRole("heading", { name: `配札 #${trace.id}` }).waitFor();
+    assert.equal(await viewer.locator("#replay-count").textContent(), `${trace.actions.length} 手`);
+    const steps = await viewer.getByRole("list", { name: "操作順" }).getByRole("listitem").allTextContents();
+    assert.equal(steps.length, trace.actions.length);
+    trace.actions.forEach((action, index) => {
+      if (action === SKIP_ROOM) {
+        assert.equal(steps[index], "部屋を回避");
+        return;
+      }
+      const { room, potion_used: potionUsed } = trace.observations[index];
+      const card = CARDS[room[action % ROOM_SIZE]];
+      const labels = { monster: "素手で攻撃", weapon: "装備", potion: potionUsed ? "消費" : "飲む" };
+      const operation = action >= ROOM_SIZE ? "武器で攻撃" : labels[card.kind];
+      assert.equal(steps[index], `${card.label}${card.suit} を${operation}`);
+    });
+    assert.ok(await viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await input.fill("SC1.!");
+    await check.click();
+    await viewer.getByText(/リプレイコードを読み取れません/).waitFor();
+    assert.equal(await viewer.locator("#replay-details").isVisible(), false);
+
+    await input.fill(legacyCode({ seed: seed + 1, dealId: trace.id, actions: [8, 3, 0] }));
+    await check.click();
+    await viewer.getByText(/カード情報が見つからない/).waitFor();
+    assert.deepEqual(await viewer.getByRole("listitem").allTextContents(), ["操作ID 8", "操作ID 3", "操作ID 0"]);
+  } finally {
+    await viewer.close();
+  }
 }
 
 function verifyReplay(page, trace, seed, checkUI) {

@@ -1,4 +1,5 @@
 import { CARDS, Game, MAX_HEALTH, MAX_MONSTER_RANK, ROOM_SIZE, SKIP_ROOM } from "./game.mjs";
+import { encodeReplay } from "./replay.mjs";
 
 const kindLabels = { monster: "敵", weapon: "武器", potion: "回復薬" };
 const gameView = document.querySelector("#game");
@@ -149,9 +150,7 @@ gameView.addEventListener("click", (event) => {
   render(state);
   if (state.done) {
     if (state.won) {
-      const payload = JSON.stringify({ seed: deckSeed, dealId: currentPuzzle.id, actions: playedActions });
-      const encoded = btoa(payload).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-      replayCode.value = `SC1.${encoded}`;
+      replayCode.value = encodeReplay({ seed: deckSeed, dealId: currentPuzzle.id, actions: playedActions });
     }
     result.focus();
     return;
