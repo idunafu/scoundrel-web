@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CARDS, ROOM_SIZE } from "../docs/game.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const reference = fileURLToPath(new URL("./reference.py", import.meta.url));
@@ -38,17 +39,30 @@ const server = createServer(async (request, response) => {
   }
 });
 
+async function openGame(page, url) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.locator("#game").waitFor();
+}
+
 async function checkPage(page, url) {
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(url);
-  await page.locator("#game").waitFor();
+  const onPageError = (error) => errors.push(error.message);
+  page.on("pageerror", onPageError);
+  await openGame(page, url);
+  page.off("pageerror", onPageError);
   assert.equal(await page.locator(".hero p").textContent(), "ひとり用のダンジョンカードゲーム。");
-  assert.equal(await page.locator("#deal option").count(), 116);
+  assert.equal(await page.locator("select").count(), 0);
+  assert.equal(await page.locator("#announcement").textContent(), "ゲームを開始。ライフ 20。");
+  assert.equal(new URL(page.url()).searchParams.has("deal"), false);
   assert.equal(await page.locator("#health").textContent(), "20 / 20");
   assert.equal(await page.locator("#dungeon").textContent(), "40 枚");
   assert.equal(await page.locator("#avoid").isEnabled(), true);
   assert.deepEqual(errors, []);
+}
+
+async function checkOpening(page, deal) {
+  const expected = deal.deck.slice(0, ROOM_SIZE).map((id) => CARDS[id].label + CARDS[id].suit);
+  assert.deepEqual(await page.locator(".slot .card-corner:first-child").allTextContents(), expected);
 }
 
 server.listen(0, "127.0.0.1");
@@ -59,17 +73,17 @@ try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.addInitScript(() => { Math.random = () => 0.999999; });
-  const firstDeal = String(traces.deals[0].id);
-  const secondDeal = String(traces.deals[1].id);
-  const lastDeal = String(traces.deals.at(-1).id);
-  await checkPage(page, `${base}/?deal=${secondDeal}`);
-  assert.equal(await page.locator("#deal").inputValue(), secondDeal);
+  const [firstDeal, secondDeal] = traces.deals;
+  const lastDeal = traces.deals.at(-1);
+  await checkPage(page, `${base}/?deal=${secondDeal.id}&ref=test#game`);
+  assert.equal(page.url(), `${base}/?ref=test#game`);
+  await checkOpening(page, secondDeal);
   await checkPage(page, base + prefix);
-  assert.equal(await page.locator("#deal").inputValue(), lastDeal);
-  assert.equal(new URL(page.url()).searchParams.has("deal"), false);
+  await checkOpening(page, lastDeal);
   await checkPage(page, `${base}${prefix}?deal=unknown`);
-  assert.equal(await page.locator("#deal").inputValue(), lastDeal);
-  await checkPage(page, `${base}${prefix}?deal=${firstDeal}`);
+  await checkOpening(page, lastDeal);
+  await checkPage(page, `${base}${prefix}?deal=${firstDeal.id}`);
+  await checkOpening(page, firstDeal);
 
   await page.getByRole("button", { name: "遊び方" }).click();
   assert.equal(await page.getByRole("dialog").isVisible(), true);
@@ -87,25 +101,64 @@ try {
   await page.getByRole("button", { name: "同じ配札でやり直す" }).click();
   assert.deepEqual(await page.locator(".card-name").allTextContents(), firstRoom);
   assert.equal(await page.locator("#result").isVisible(), false);
-  await page.locator("#deal").selectOption(secondDeal);
-  assert.notDeepEqual(await page.locator(".card-name").allTextContents(), firstRoom);
-  assert.equal(new URL(page.url()).searchParams.get("deal"), secondDeal);
   await page.locator("#avoid").click();
   await page.getByRole("button", { name: "ランダム配札" }).click();
-  const randomDeal = await page.locator("#deal").inputValue();
-  assert.notEqual(randomDeal, secondDeal);
-  assert.ok(traces.deals.some(({ id }) => String(id) === randomDeal));
-  assert.equal(new URL(page.url()).searchParams.get("deal"), randomDeal);
+  await checkOpening(page, lastDeal);
+  assert.equal(page.url(), base + prefix);
   assert.equal(await page.locator("#dungeon").textContent(), "40 枚");
   assert.equal(await page.locator("#avoid").isEnabled(), true);
-  await checkPage(page, page.url());
-  assert.equal(await page.locator("#deal").inputValue(), randomDeal);
+  await page.getByRole("button", { name: "ランダム配札" }).click();
+  await checkOpening(page, traces.deals.at(-2));
+  assert.equal(page.url(), base + prefix);
 
-  const summary = await page.evaluate(async ({ deals, edges }) => {
+  const publicData = await page.evaluate(async () => (await fetch("./puzzles.json")).json());
+  assert.deepEqual(publicData.puzzles, traces.deals.map(({ id, deck }) => ({ id, deck })));
+  const scores = [];
+  let moves = 0;
+  for (const trace of traces.deals) {
+    await openGame(page, `${base}${prefix}?deal=${trace.id}`);
+    scores.push(await verifyReplay(page, trace, publicData.seed, true));
+    moves += trace.actions.length;
+  }
+  for (const trace of traces.edges) await verifyReplay(page, trace, publicData.seed, false);
+
+  const summary = { wins: scores.length, moves, min: Math.min(...scores), max: Math.max(...scores) };
+  assert.deepEqual(summary, { wins: 116, moves: 6053, min: 1, max: 20 });
+
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const code = await page.getByLabel("リプレイコード").inputValue();
+  await page.getByRole("button", { name: "コピー", exact: true }).click();
+  await page.getByText("コピーしました。", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("Blocked", "NotAllowedError"); };
+  });
+  await page.getByRole("button", { name: "コピー", exact: true }).click();
+  await page.getByText("選択したコードをコピーしてください。", { exact: true }).waitFor();
+  const selection = await page.getByLabel("リプレイコード").evaluate((input) =>
+    input.value.slice(input.selectionStart, input.selectionEnd));
+  assert.equal(selection, code);
+  await page.locator("#restart").click();
+  assert.equal(await page.locator("#replay").isVisible(), false);
+  assert.equal(await page.locator("#replay-code").inputValue(), "");
+
+  const mobile = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+  await checkPage(mobile, base + prefix);
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const kindSize = await mobile.locator(".card-kind").first().evaluate((element) => getComputedStyle(element).fontSize);
+  assert.ok(Number.parseFloat(kindSize) >= 18);
+  await mobile.locator("#avoid").tap();
+  assert.equal(await mobile.locator("#avoid").isEnabled(), false);
+  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, and exported replays match. Clipboard and random deal verified.`);
+} finally {
+  await browser?.close();
+  server.close();
+}
+
+function verifyReplay(page, trace, seed, checkUI) {
+  return page.evaluate(async ({ trace: { id, deck, actions: sequence, observations }, seed, checkUI }) => {
     const { CARDS, Game } = await import(new URL("./game.mjs", location.href).href);
-    const publicData = await (await fetch("./puzzles.json")).json();
-    const picker = document.querySelector("#deal");
-    const restart = document.querySelector("#restart");
     const replayCode = document.querySelector("#replay-code");
     const actions = [...document.querySelectorAll("button[data-action]")];
     const buttonByAction = new Map(actions.map((button) => [Number(button.dataset.action), button]));
@@ -138,7 +191,7 @@ try {
       };
     }
 
-    function verify(game, expected, context, checkUI) {
+    function verify(game, expected, context) {
       const browserExpected = Object.fromEntries(Object.entries(expected).map(([key, value]) => [
         key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()),
         value,
@@ -161,73 +214,26 @@ try {
       }, `${context} (UI)`);
     }
 
-    compare({ ids: publicData.puzzles.map(({ id }) => id) }, { ids: deals.map(({ id }) => id) }, "HTTP JSON");
-    const published = new Map(publicData.puzzles.map(({ id, deck }) => [id, deck]));
-    const scores = [];
-    let moves = 0;
-    for (const { id, deck, actions: sequence, observations } of [...deals, ...edges]) {
-      const checkUI = typeof id === "number";
-      if (checkUI) {
-        compare({ deck: published.get(id) }, { deck }, `Deal #${id} HTTP JSON`);
-        picker.value = String(id);
-        picker.dispatchEvent(new Event("change"));
-        restart.click();
-      }
-      const game = new Game(deck);
-      verify(game, observations[0], `Deal ${id}, start`, checkUI);
-      sequence.forEach((action, index) => {
-        const context = `Deal ${id}, turn ${index + 1}, action ${action}`;
-        const expected = observations[index + 1];
-        if (!game.observe().legalActions.includes(action)) throw new Error(`${context}: illegal action`);
-        game.step(action);
-        if (checkUI) buttonByAction.get(action).click();
-        verify(game, expected, context, checkUI);
-      });
-      if (checkUI) {
-        const state = game.observe();
-        if (!state.won) throw new Error(`Deal #${id}: expected win`);
-        const match = /^SC1\.([A-Za-z0-9_-]+)$/.exec(replayCode.value);
-        if (!match || replayCode.closest("#replay").hidden) {
-          throw new Error(`Deal #${id}: missing replay code`);
-        }
-        const replay = JSON.parse(atob(match[1].replaceAll("-", "+").replaceAll("_", "/")));
-        compare(replay, { seed: publicData.seed, dealId: id, actions: sequence }, `Deal #${id} replay`);
-        scores.push(state.score);
-        moves += sequence.length;
-      }
+    const game = new Game(deck);
+    verify(game, observations[0], `Deal ${id}, start`);
+    sequence.forEach((action, index) => {
+      const context = `Deal ${id}, turn ${index + 1}, action ${action}`;
+      const expected = observations[index + 1];
+      if (!game.observe().legalActions.includes(action)) throw new Error(`${context}: illegal action`);
+      game.step(action);
+      if (checkUI) buttonByAction.get(action).click();
+      verify(game, expected, context);
+    });
+    if (!checkUI) return;
+
+    const state = game.observe();
+    if (!state.won) throw new Error(`Deal #${id}: expected win`);
+    const match = /^SC1\.([A-Za-z0-9_-]+)$/.exec(replayCode.value);
+    if (!match || replayCode.closest("#replay").hidden) {
+      throw new Error(`Deal #${id}: missing replay code`);
     }
-    return { wins: scores.length, moves, min: Math.min(...scores), max: Math.max(...scores) };
-  }, traces);
-
-  assert.deepEqual(summary, { wins: 116, moves: 6053, min: 1, max: 20 });
-
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  const code = await page.getByLabel("リプレイコード").inputValue();
-  await page.getByRole("button", { name: "コピー", exact: true }).click();
-  await page.getByText("コピーしました。", { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
-
-  await page.evaluate(() => {
-    navigator.clipboard.writeText = async () => { throw new DOMException("Blocked", "NotAllowedError"); };
-  });
-  await page.getByRole("button", { name: "コピー", exact: true }).click();
-  await page.getByText("選択したコードをコピーしてください。", { exact: true }).waitFor();
-  const selection = await page.getByLabel("リプレイコード").evaluate((input) =>
-    input.value.slice(input.selectionStart, input.selectionEnd));
-  assert.equal(selection, code);
-  await page.locator("#restart").click();
-  assert.equal(await page.locator("#replay").isVisible(), false);
-  assert.equal(await page.locator("#replay-code").inputValue(), "");
-
-  const mobile = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
-  await checkPage(mobile, base + prefix);
-  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  const kindSize = await mobile.locator(".card-kind").first().evaluate((element) => getComputedStyle(element).fontSize);
-  assert.ok(Number.parseFloat(kindSize) >= 18);
-  await mobile.locator("#avoid").tap();
-  assert.equal(await mobile.locator("#avoid").isEnabled(), false);
-  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, and exported replays match. Clipboard and random deal verified.`);
-} finally {
-  await browser?.close();
-  server.close();
+    const replay = JSON.parse(atob(match[1].replaceAll("-", "+").replaceAll("_", "/")));
+    compare(replay, { seed, dealId: id, actions: sequence }, `Deal #${id} replay`);
+    return state.score;
+  }, { trace, seed, checkUI });
 }

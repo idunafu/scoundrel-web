@@ -2,7 +2,6 @@ import { CARDS, Game, MAX_HEALTH, MAX_MONSTER_RANK, ROOM_SIZE, SKIP_ROOM } from 
 
 const kindLabels = { monster: "敵", weapon: "武器", potion: "回復薬" };
 const gameView = document.querySelector("#game");
-const picker = document.querySelector("#deal");
 const randomDeal = document.querySelector("#random-deal");
 const room = document.querySelector("#room");
 const avoid = document.querySelector("#avoid");
@@ -42,7 +41,8 @@ const slots = Array.from({ length: ROOM_SIZE }, (_, slot) => {
   };
 });
 
-let decks;
+let puzzles;
+let currentPuzzle;
 let deckSeed;
 let game;
 let playedActions = [];
@@ -123,13 +123,19 @@ function render(state) {
   }
 }
 
-function startDeal() {
-  game = new Game(decks.get(picker.value));
+function pickRandomPuzzle(excludedPuzzle) {
+  const candidates = puzzles.filter((puzzle) => puzzle !== excludedPuzzle);
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function startDeal(puzzle) {
+  game = new Game(puzzle.deck);
+  currentPuzzle = puzzle;
   playedActions = [];
   replayCode.value = "";
   copyStatus.textContent = "";
   render(game.observe());
-  status.announcement.textContent = `配札 #${picker.value} を開始。ライフ ${MAX_HEALTH}。`;
+  status.announcement.textContent = `ゲームを開始。ライフ ${MAX_HEALTH}。`;
 }
 
 gameView.addEventListener("click", (event) => {
@@ -143,7 +149,7 @@ gameView.addEventListener("click", (event) => {
   render(state);
   if (state.done) {
     if (state.won) {
-      const payload = JSON.stringify({ seed: deckSeed, dealId: Number(picker.value), actions: playedActions });
+      const payload = JSON.stringify({ seed: deckSeed, dealId: currentPuzzle.id, actions: playedActions });
       const encoded = btoa(payload).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
       replayCode.value = `SC1.${encoded}`;
     }
@@ -156,21 +162,10 @@ gameView.addEventListener("click", (event) => {
   }
 });
 
-function selectDeal() {
-  const url = new URL(location.href);
-  url.searchParams.set("deal", picker.value);
-  history.replaceState(null, "", url);
-  startDeal();
-}
-
-picker.addEventListener("change", selectDeal);
 randomDeal.addEventListener("click", () => {
-  const selected = picker.selectedIndex;
-  const index = Math.floor(Math.random() * (picker.options.length - 1));
-  picker.selectedIndex = index >= selected ? index + 1 : index;
-  selectDeal();
+  startDeal(pickRandomPuzzle(currentPuzzle));
 });
-document.querySelector("#restart").addEventListener("click", startDeal);
+document.querySelector("#restart").addEventListener("click", () => startDeal(currentPuzzle));
 document.querySelector("#show-rules").addEventListener("click", () => {
   document.querySelector("#rules").showModal();
 });
@@ -197,21 +192,22 @@ async function loadDeals() {
     const response = await fetch("./puzzles.json");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
-    decks = new Map(data.puzzles.map(({ id, deck }) => [String(id), deck]));
-    if (data.schema_version !== 1 || decks.size === 0 || decks.size !== data.puzzles.length) {
+    const ids = new Set(data.puzzles.map(({ id }) => id));
+    if (data.schema_version !== 1 || ids.size === 0 || ids.size !== data.puzzles.length) {
       throw new Error("Invalid deal data");
     }
+    puzzles = data.puzzles;
     deckSeed = data.seed;
-    const options = [...decks.keys()].map((id) => new Option(`#${id}`, id));
-    picker.replaceChildren(...options);
-    randomDeal.disabled = options.length < 2;
-    const requestedDeal = new URLSearchParams(location.search).get("deal");
-    if (decks.has(requestedDeal)) {
-      picker.value = requestedDeal;
-    } else {
-      picker.selectedIndex = Math.floor(Math.random() * options.length);
+    randomDeal.disabled = puzzles.length < 2;
+    const url = new URL(location.href);
+    const requestedId = url.searchParams.get("deal");
+    const requestedPuzzle = puzzles.find(({ id }) => String(id) === requestedId);
+    if (requestedId !== null) {
+      // Honor existing deal links while keeping the deal number out of the address bar.
+      url.searchParams.delete("deal");
+      history.replaceState(history.state, "", url);
     }
-    startDeal();
+    startDeal(requestedPuzzle ?? pickRandomPuzzle());
     gameView.hidden = false;
     loading.hidden = true;
   } catch (error) {

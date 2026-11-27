@@ -1,6 +1,6 @@
 # Scoundrel
 
-AlphaScoundrel の固定配札116件から選んで遊べる、ひとり用のダンジョンカードゲームです。
+AlphaScoundrel の116件の固定配札で遊べる、ひとり用のダンジョンカードゲームです。
 
 [GitHub Pages で遊ぶ](https://idunafu.github.io/scoundrel-web/)
 
@@ -10,7 +10,7 @@ AlphaScoundrel の固定配札116件から選んで遊べる、ひとり用の�
 python3 -m http.server 8000 --directory docs
 ```
 
-`http://localhost:8000/` を開くと、ランダムな配札で始まります。配札を選ぶと URL に `?deal=14` のような配札IDが入り、リンクから同じ配札を開始できます。
+`http://localhost:8000/` を開くと、ランダムな配札で始まります。「ランダム」で別の配札に切り替え、「同じ配札でやり直す」で現在の配札を最初から遊べます。
 
 ## リプレイの記録
 

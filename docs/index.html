@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#141219">
   <title>Scoundrel | ダンジョンカードゲーム</title>
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.mjs?v=2"></script>
 </head>
 <body>
   <header class="masthead">
@@ -27,11 +27,7 @@
 
     <div id="game" hidden>
       <div class="toolbar">
-        <div class="deal-picker">
-          <label for="deal">配札</label>
-          <select id="deal"></select>
-          <button class="button" id="random-deal" type="button" aria-label="ランダム配札">ランダム</button>
-        </div>
+        <button class="button" id="random-deal" type="button" aria-label="ランダム配札">ランダム</button>
         <button class="button" id="restart" type="button">同じ配札でやり直す</button>
       </div>
 
