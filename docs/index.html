@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="116種類の固定配札で遊べる、ひとり用のダンジョンカードゲーム。">
+  <meta name="theme-color" content="#141219">
+  <title>Scoundrel | ダンジョンカードゲーム</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">♠</span> Scoundrel</div>
+      <button class="button button-quiet" id="show-rules" type="button">遊び方</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Scoundrel</h1>
+      <p>116種類の固定配札で遊ぶ、ひとり用のダンジョンカードゲーム。</p>
+    </section>
+
+    <p class="loading" id="loading" role="status">配札を読み込み中…</p>
+
+    <div id="game" hidden>
+      <div class="toolbar">
+        <div class="deal-picker">
+          <label for="deal">配札</label>
+          <select id="deal"></select>
+        </div>
+        <button class="button" id="restart" type="button">同じ配札でやり直す</button>
+      </div>
+
+      <div class="layout">
+        <section class="board" aria-labelledby="room-title">
+          <div class="board-heading">
+            <h2 id="room-title">現在の部屋</h2>
+            <p class="picks" id="picks"></p>
+          </div>
+
+          <ul id="room" class="card-grid" aria-labelledby="room-title"></ul>
+
+          <div class="board-footer">
+            <button class="button button-gold" id="avoid" type="button" data-action="8">この部屋を回避</button>
+            <p id="avoid-hint"></p>
+          </div>
+
+          <div class="result" id="result" tabindex="-1" hidden>
+            <h3 id="outcome"></h3>
+            <p>スコア <strong id="score"></strong></p>
+          </div>
+          <p class="visually-hidden" role="status" id="announcement"></p>
+        </section>
+
+        <aside class="sidebar" aria-label="冒険の状態">
+          <section class="stats" aria-labelledby="stats-title">
+            <h2 id="stats-title">冒険の状態</h2>
+            <div class="stats-section">
+              <div class="stat-heading">
+                <label for="health-meter">ライフ</label>
+                <output for="health-meter" id="health">20 / 20</output>
+              </div>
+              <meter id="health-meter" min="0" max="20" low="6" optimum="20" value="20">20 / 20</meter>
+            </div>
+            <div class="stats-section">
+              <div class="stat-heading">
+                <span>装備中の武器</span>
+                <strong id="weapon">なし</strong>
+              </div>
+              <p id="weapon-limit">攻撃できる敵 —</p>
+            </div>
+            <div class="stats-section compact-stats">
+              <div class="stat-heading"><span>山札</span><strong id="dungeon"></strong></div>
+              <div class="stat-heading"><span>回復薬</span><strong id="potion"></strong></div>
+            </div>
+          </section>
+
+          <ul class="legend" aria-label="カードの種類">
+            <li><span aria-hidden="true">♣ ♠</span> 敵</li>
+            <li><span aria-hidden="true">♦</span> 武器</li>
+            <li><span aria-hidden="true">♥</span> 回復薬</li>
+          </ul>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="rules" aria-labelledby="rules-title">
+    <div class="dialog-heading">
+      <h2 id="rules-title">遊び方</h2>
+      <form method="dialog"><button class="button" type="submit">閉じる</button></form>
+    </div>
+    <p>ライフ20で開始し、すべてのカードを処理すると勝利です。J、Q、K、Aはそれぞれ11、12、13、14です。</p>
+    <ul>
+      <li>部屋では最大3枚を処理します。残ったカードは同じ位置に残り、空いた位置に山札から札が補充されます。</li>
+      <li>♣と♠は敵です。素手ではランク分のダメージを受けます。武器で戦うと、武器のランク分だけダメージが減ります。</li>
+      <li>♦は武器です。装備を替えるとすべての敵と戦えます。その武器で敵を倒した後は、最後に倒した敵と同じかそれ以下のランクの敵だけに使えます。</li>
+      <li>♥は回復薬です。各部屋の最初の1枚だけがランク分のライフを回復します。ライフは最大20です。</li>
+      <li>4枚そろった部屋は、最初のカードを選ぶ前に回避できます。回避したカードは山札の末尾に戻り、次の部屋では続けて回避できません。</li>
+      <li>勝利スコアは残りライフです。最後の札が回復薬でライフが20なら、薬のランクを加えます。敗北スコアは残った敵のランク合計の負値です。</li>
+    </ul>
+  </dialog>
+
+  <template id="card-template">
+    <li class="slot">
+      <div class="card-face" aria-hidden="true">
+        <span class="card-corner"></span>
+        <span class="card-suit"></span>
+        <span class="card-corner card-corner-bottom"></span>
+        <span class="card-kind"></span>
+      </div>
+      <span class="visually-hidden card-name"></span>
+      <div class="card-actions">
+        <button class="button card-action primary-action" type="button"></button>
+        <button class="button card-action weapon-action" type="button"></button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>
