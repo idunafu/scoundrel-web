@@ -58,10 +58,18 @@ let browser;
 try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => { Math.random = () => 0.999999; });
+  const firstDeal = String(traces.deals[0].id);
   const secondDeal = String(traces.deals[1].id);
+  const lastDeal = String(traces.deals.at(-1).id);
   await checkPage(page, `${base}/?deal=${secondDeal}`);
   assert.equal(await page.locator("#deal").inputValue(), secondDeal);
   await checkPage(page, base + prefix);
+  assert.equal(await page.locator("#deal").inputValue(), lastDeal);
+  assert.equal(new URL(page.url()).searchParams.has("deal"), false);
+  await checkPage(page, `${base}${prefix}?deal=unknown`);
+  assert.equal(await page.locator("#deal").inputValue(), lastDeal);
+  await checkPage(page, `${base}${prefix}?deal=${firstDeal}`);
 
   await page.getByRole("button", { name: "遊び方" }).click();
   assert.equal(await page.getByRole("dialog").isVisible(), true);

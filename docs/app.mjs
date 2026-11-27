@@ -206,7 +206,11 @@ async function loadDeals() {
     picker.replaceChildren(...options);
     randomDeal.disabled = options.length < 2;
     const requestedDeal = new URLSearchParams(location.search).get("deal");
-    if (decks.has(requestedDeal)) picker.value = requestedDeal;
+    if (decks.has(requestedDeal)) {
+      picker.value = requestedDeal;
+    } else {
+      picker.selectedIndex = Math.floor(Math.random() * options.length);
+    }
     startDeal();
     gameView.hidden = false;
     loading.hidden = true;
