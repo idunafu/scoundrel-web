@@ -56,7 +56,7 @@ async function checkPage(page, url) {
   assert.equal(await page.locator(".hero p").textContent(), "ひとり用のダンジョンカードゲーム。");
   assert.equal(await page.locator("select").count(), 0);
   assert.equal(await page.locator("#announcement").textContent(), "ゲームを開始。ライフ 20。");
-  assert.equal(new URL(page.url()).searchParams.has("deal"), false);
+  assert.match(new URL(page.url()).searchParams.get("deal") ?? "", /^\d+$/);
   assert.equal(await page.locator("#health").textContent(), "20 / 20");
   assert.equal(await page.locator("#dungeon").textContent(), "40 枚");
   assert.equal(await page.locator("#avoid").isEnabled(), true);
@@ -66,6 +66,7 @@ async function checkPage(page, url) {
 async function checkOpening(page, deal) {
   const expected = deal.deck.slice(0, ROOM_SIZE).map((id) => CARDS[id].label + CARDS[id].suit);
   assert.deepEqual(await page.locator(".slot .card-corner:first-child").allTextContents(), expected);
+  assert.equal(new URL(page.url()).searchParams.get("deal"), String(deal.id));
 }
 
 server.listen(0, "127.0.0.1");
@@ -79,7 +80,7 @@ try {
   const [firstDeal, secondDeal] = traces.deals;
   const lastDeal = traces.deals.at(-1);
   await checkPage(page, `${base}/?deal=${secondDeal.id}&ref=test#game`);
-  assert.equal(page.url(), `${base}/?ref=test#game`);
+  assert.equal(page.url(), `${base}/?deal=${secondDeal.id}&ref=test#game`);
   await checkOpening(page, secondDeal);
   await checkPage(page, base + prefix);
   await checkOpening(page, lastDeal);
@@ -103,16 +104,22 @@ try {
   assert.equal(await page.locator("#replay").isVisible(), false);
   await page.getByRole("button", { name: "同じ配札でやり直す" }).click();
   assert.deepEqual(await page.locator(".card-name").allTextContents(), firstRoom);
+  assert.equal(page.url(), `${base}${prefix}?deal=${firstDeal.id}`);
   assert.equal(await page.locator("#result").isVisible(), false);
   await page.locator("#avoid").click();
   await page.getByRole("button", { name: "ランダム配札" }).click();
   await checkOpening(page, lastDeal);
-  assert.equal(page.url(), base + prefix);
   assert.equal(await page.locator("#dungeon").textContent(), "40 枚");
   assert.equal(await page.locator("#avoid").isEnabled(), true);
+  const shared = await browser.newPage();
+  try {
+    await checkPage(shared, page.url());
+    await checkOpening(shared, lastDeal);
+  } finally {
+    await shared.close();
+  }
   await page.getByRole("button", { name: "ランダム配札" }).click();
   await checkOpening(page, traces.deals.at(-2));
-  assert.equal(page.url(), base + prefix);
 
   const publicData = await page.evaluate(async () => (await fetch("./puzzles.json")).json());
   assert.deepEqual(publicData.puzzles, traces.deals.map(({ id, deck }) => ({ id, deck })));
@@ -180,7 +187,7 @@ async function checkReplayPage(page, gameUrl, trace, seed, code) {
   try {
     await viewer.getByRole("heading", { name: "リプレイ確認" }).waitFor();
     assert.equal(viewer.url(), gameUrl + "replay.html");
-    assert.equal(page.url(), gameUrl);
+    assert.equal(page.url(), `${gameUrl}?deal=${trace.id}`);
     assert.equal(await page.getByLabel("リプレイコード").inputValue(), code);
 
     await viewer.setViewportSize({ width: 360, height: 800 });

@@ -132,6 +132,12 @@ function pickRandomPuzzle(excludedPuzzle) {
 function startDeal(puzzle) {
   game = new Game(puzzle.deck);
   currentPuzzle = puzzle;
+  const url = new URL(location.href);
+  const dealId = String(puzzle.id);
+  if (url.searchParams.get("deal") !== dealId) {
+    url.searchParams.set("deal", dealId);
+    history.replaceState(history.state, "", url);
+  }
   playedActions = [];
   replayCode.value = "";
   copyStatus.textContent = "";
@@ -198,14 +204,8 @@ async function loadDeals() {
     puzzles = data.puzzles;
     deckSeed = data.seed;
     randomDeal.disabled = puzzles.length < 2;
-    const url = new URL(location.href);
-    const requestedId = url.searchParams.get("deal");
+    const requestedId = new URLSearchParams(location.search).get("deal");
     const requestedPuzzle = puzzles.find(({ id }) => String(id) === requestedId);
-    if (requestedId !== null) {
-      // Honor existing deal links while keeping the deal number out of the address bar.
-      url.searchParams.delete("deal");
-      history.replaceState(history.state, "", url);
-    }
     startDeal(requestedPuzzle ?? pickRandomPuzzle());
     gameView.hidden = false;
     loading.hidden = true;
