@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="116種類の固定配札で遊べる、ひとり用のダンジョンカードゲーム。">
+  <meta name="description" content="ひとり用のダンジョンカードゲーム。">
   <meta name="theme-color" content="#141219">
   <title>Scoundrel | ダンジョンカードゲーム</title>
   <link rel="stylesheet" href="./style.css">
@@ -20,7 +20,7 @@
   <main class="shell">
     <section class="hero" aria-labelledby="title">
       <h1 id="title">Scoundrel</h1>
-      <p>116種類の固定配札で遊ぶ、ひとり用のダンジョンカードゲーム。</p>
+      <p>ひとり用のダンジョンカードゲーム。</p>
     </section>
 
     <p class="loading" id="loading" role="status">配札を読み込み中…</p>
@@ -30,6 +30,7 @@
         <div class="deal-picker">
           <label for="deal">配札</label>
           <select id="deal"></select>
+          <button class="button" id="random-deal" type="button" aria-label="ランダム配札">ランダム</button>
         </div>
         <button class="button" id="restart" type="button">同じ配札でやり直す</button>
       </div>
@@ -49,8 +50,18 @@
           </div>
 
           <div class="result" id="result" tabindex="-1" hidden>
-            <h3 id="outcome"></h3>
-            <p>スコア <strong id="score"></strong></p>
+            <div class="result-heading">
+              <h3 id="outcome"></h3>
+              <p>スコア <strong id="score"></strong></p>
+            </div>
+            <div class="replay" id="replay" hidden>
+              <label for="replay-code">リプレイコード</label>
+              <div class="replay-controls">
+                <input id="replay-code" type="text" readonly spellcheck="false" autocapitalize="off">
+                <button class="button button-gold" id="copy-replay" type="button">コピー</button>
+              </div>
+              <p id="copy-status" role="status"></p>
+            </div>
           </div>
           <p class="visually-hidden" role="status" id="announcement"></p>
         </section>

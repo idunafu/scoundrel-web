@@ -18,10 +18,10 @@
 
 body { margin: 0; }
 h1, h2, h3, p, ul { margin: 0; }
-button, select { font: inherit; }
+button, select, input { font: inherit; }
 button, select { cursor: pointer; }
 button:disabled { cursor: default; }
-button:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
 }
@@ -83,6 +83,7 @@ button:focus-visible, select:focus-visible, [tabindex]:focus-visible {
 .deal-picker {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.75rem;
 }
 .deal-picker label { font-size: 0.875rem; color: var(--muted); }
@@ -197,8 +198,11 @@ h2 { font-size: 1.15rem; }
 }
 .card-kind {
   position: absolute;
-  bottom: 13%;
-  font: 700 0.875rem / 1.2 system-ui, "Hiragino Sans", "Yu Gothic", sans-serif;
+  bottom: 11%;
+  font-size: clamp(1.125rem, 2.3vw, 1.5rem);
+  line-height: 1.2;
+  font-weight: 750;
+  font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif;
 }
 .card-actions { display: grid; gap: 0.35rem; margin-top: 0.5rem; }
 .card-action {
@@ -219,10 +223,6 @@ h2 { font-size: 1.15rem; }
 }
 #avoid-hint, #weapon-limit { font-size: 0.875rem; color: var(--muted); }
 .result {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.75rem;
   margin-top: 1rem;
   padding: 0.8rem 1rem;
   border: 1px solid #815161;
@@ -230,7 +230,32 @@ h2 { font-size: 1.15rem; }
   background: #35232e;
 }
 .result[data-won="true"] { background: #332a22; border-color: #8c714b; }
+.result-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
 .result strong { font: 700 1.65rem var(--display); margin-left: 0.3rem; }
+.replay {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #70583e;
+  font-size: 0.875rem;
+}
+.replay-controls { display: flex; gap: 0.5rem; margin-top: 0.45rem; }
+#replay-code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #70583e;
+  border-radius: 0.4rem;
+  background: #20191a;
+  color: var(--cream);
+  font-family: ui-monospace, monospace;
+}
+#copy-replay { flex: none; }
+#copy-status:not(:empty) { margin-top: 0.45rem; }
 
 .stats { padding: 1.15rem; }
 .stats-section {
@@ -316,6 +341,6 @@ dialog li { margin-top: 0.55rem; }
   .board { padding: 0.75rem; }
   .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
   .card-face { min-height: 6rem; aspect-ratio: 5 / 4; }
-  .card-suit { font-size: 3.6rem; }
+  .card-suit { font-size: 3.6rem; transform: translateY(-0.23em); }
   .card-corner { font-size: 1.15rem; }
 }

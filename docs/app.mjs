@@ -3,9 +3,13 @@ import { CARDS, Game, MAX_HEALTH, MAX_MONSTER_RANK, ROOM_SIZE, SKIP_ROOM } from 
 const kindLabels = { monster: "敵", weapon: "武器", potion: "回復薬" };
 const gameView = document.querySelector("#game");
 const picker = document.querySelector("#deal");
+const randomDeal = document.querySelector("#random-deal");
 const room = document.querySelector("#room");
 const avoid = document.querySelector("#avoid");
 const result = document.querySelector("#result");
+const replay = document.querySelector("#replay");
+const replayCode = document.querySelector("#replay-code");
+const copyStatus = document.querySelector("#copy-status");
 const status = {
   picks: document.querySelector("#picks"),
   health: document.querySelector("#health"),
@@ -39,7 +43,9 @@ const slots = Array.from({ length: ROOM_SIZE }, (_, slot) => {
 });
 
 let decks;
+let deckSeed;
 let game;
+let playedActions = [];
 
 function renderSlot(slot, index, state) {
   const id = state.room[index];
@@ -109,6 +115,7 @@ function render(state) {
       : "4枚そろった部屋の最初に回避できます。";
   }
   result.hidden = !state.done;
+  replay.hidden = !state.won;
   if (state.done) {
     result.dataset.won = state.won;
     status.outcome.textContent = state.won ? "ダンジョン踏破" : "力尽きた";
@@ -118,6 +125,9 @@ function render(state) {
 
 function startDeal() {
   game = new Game(decks.get(picker.value));
+  playedActions = [];
+  replayCode.value = "";
+  copyStatus.textContent = "";
   render(game.observe());
   status.announcement.textContent = `配札 #${picker.value} を開始。ライフ ${MAX_HEALTH}。`;
 }
@@ -127,10 +137,16 @@ gameView.addEventListener("click", (event) => {
   if (!button || button.disabled) return;
   const action = Number(button.dataset.action);
   game.step(action);
+  playedActions.push(action);
   const state = game.observe();
   const moveFocus = document.activeElement === button;
   render(state);
   if (state.done) {
+    if (state.won) {
+      const payload = JSON.stringify({ seed: deckSeed, dealId: Number(picker.value), actions: playedActions });
+      const encoded = btoa(payload).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+      replayCode.value = `SC1.${encoded}`;
+    }
     result.focus();
     return;
   }
@@ -140,15 +156,39 @@ gameView.addEventListener("click", (event) => {
   }
 });
 
-picker.addEventListener("change", () => {
+function selectDeal() {
   const url = new URL(location.href);
   url.searchParams.set("deal", picker.value);
   history.replaceState(null, "", url);
   startDeal();
+}
+
+picker.addEventListener("change", selectDeal);
+randomDeal.addEventListener("click", () => {
+  const selected = picker.selectedIndex;
+  const index = Math.floor(Math.random() * (picker.options.length - 1));
+  picker.selectedIndex = index >= selected ? index + 1 : index;
+  selectDeal();
 });
 document.querySelector("#restart").addEventListener("click", startDeal);
 document.querySelector("#show-rules").addEventListener("click", () => {
   document.querySelector("#rules").showModal();
+});
+document.querySelector("#copy-replay").addEventListener("click", async () => {
+  const actions = playedActions;
+  if (navigator.clipboard) {
+    try {
+      await navigator.clipboard.writeText(replayCode.value);
+      if (actions === playedActions) copyStatus.textContent = "コピーしました。";
+      return;
+    } catch {
+      // Clipboard access can be disabled by the browser.
+    }
+  }
+  if (actions !== playedActions) return;
+  replayCode.focus();
+  replayCode.select();
+  copyStatus.textContent = "選択したコードをコピーしてください。";
 });
 
 async function loadDeals() {
@@ -161,8 +201,10 @@ async function loadDeals() {
     if (data.schema_version !== 1 || decks.size === 0 || decks.size !== data.puzzles.length) {
       throw new Error("Invalid deal data");
     }
+    deckSeed = data.seed;
     const options = [...decks.keys()].map((id) => new Option(`#${id}`, id));
     picker.replaceChildren(...options);
+    randomDeal.disabled = options.length < 2;
     const requestedDeal = new URLSearchParams(location.search).get("deal");
     if (decks.has(requestedDeal)) picker.value = requestedDeal;
     startDeal();

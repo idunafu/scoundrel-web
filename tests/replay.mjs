@@ -43,6 +43,7 @@ async function checkPage(page, url) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url);
   await page.locator("#game").waitFor();
+  assert.equal(await page.locator(".hero p").textContent(), "ひとり用のダンジョンカードゲーム。");
   assert.equal(await page.locator("#deal option").count(), 116);
   assert.equal(await page.locator("#health").textContent(), "20 / 20");
   assert.equal(await page.locator("#dungeon").textContent(), "40 枚");
@@ -74,18 +75,30 @@ try {
   for (const action of [0, 1, 2]) await page.locator(`[data-action="${action}"]`).click();
   assert.equal(await page.locator("#outcome").textContent(), "力尽きた");
   assert.ok(Number(await page.locator("#score").textContent()) < 0);
+  assert.equal(await page.locator("#replay").isVisible(), false);
   await page.getByRole("button", { name: "同じ配札でやり直す" }).click();
   assert.deepEqual(await page.locator(".card-name").allTextContents(), firstRoom);
   assert.equal(await page.locator("#result").isVisible(), false);
   await page.locator("#deal").selectOption(secondDeal);
   assert.notDeepEqual(await page.locator(".card-name").allTextContents(), firstRoom);
   assert.equal(new URL(page.url()).searchParams.get("deal"), secondDeal);
+  await page.locator("#avoid").click();
+  await page.getByRole("button", { name: "ランダム配札" }).click();
+  const randomDeal = await page.locator("#deal").inputValue();
+  assert.notEqual(randomDeal, secondDeal);
+  assert.ok(traces.deals.some(({ id }) => String(id) === randomDeal));
+  assert.equal(new URL(page.url()).searchParams.get("deal"), randomDeal);
+  assert.equal(await page.locator("#dungeon").textContent(), "40 枚");
+  assert.equal(await page.locator("#avoid").isEnabled(), true);
+  await checkPage(page, page.url());
+  assert.equal(await page.locator("#deal").inputValue(), randomDeal);
 
   const summary = await page.evaluate(async ({ deals, edges }) => {
     const { CARDS, Game } = await import(new URL("./game.mjs", location.href).href);
     const publicData = await (await fetch("./puzzles.json")).json();
     const picker = document.querySelector("#deal");
     const restart = document.querySelector("#restart");
+    const replayCode = document.querySelector("#replay-code");
     const actions = [...document.querySelectorAll("button[data-action]")];
     const buttonByAction = new Map(actions.map((button) => [Number(button.dataset.action), button]));
     const cardCorners = [...document.querySelectorAll(".slot .card-corner:first-child")];
@@ -165,6 +178,12 @@ try {
       if (checkUI) {
         const state = game.observe();
         if (!state.won) throw new Error(`Deal #${id}: expected win`);
+        const match = /^SC1\.([A-Za-z0-9_-]+)$/.exec(replayCode.value);
+        if (!match || replayCode.closest("#replay").hidden) {
+          throw new Error(`Deal #${id}: missing replay code`);
+        }
+        const replay = JSON.parse(atob(match[1].replaceAll("-", "+").replaceAll("_", "/")));
+        compare(replay, { seed: publicData.seed, dealId: id, actions: sequence }, `Deal #${id} replay`);
         scores.push(state.score);
         moves += sequence.length;
       }
@@ -174,12 +193,32 @@ try {
 
   assert.deepEqual(summary, { wins: 116, moves: 6053, min: 1, max: 20 });
 
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const code = await page.getByLabel("リプレイコード").inputValue();
+  await page.getByRole("button", { name: "コピー", exact: true }).click();
+  await page.getByText("コピーしました。", { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("Blocked", "NotAllowedError"); };
+  });
+  await page.getByRole("button", { name: "コピー", exact: true }).click();
+  await page.getByText("選択したコードをコピーしてください。", { exact: true }).waitFor();
+  const selection = await page.getByLabel("リプレイコード").evaluate((input) =>
+    input.value.slice(input.selectionStart, input.selectionEnd));
+  assert.equal(selection, code);
+  await page.locator("#restart").click();
+  assert.equal(await page.locator("#replay").isVisible(), false);
+  assert.equal(await page.locator("#replay-code").inputValue(), "");
+
   const mobile = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
   await checkPage(mobile, base + prefix);
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const kindSize = await mobile.locator(".card-kind").first().evaluate((element) => getComputedStyle(element).fontSize);
+  assert.ok(Number.parseFloat(kindSize) >= 18);
   await mobile.locator("#avoid").tap();
   assert.equal(await mobile.locator("#avoid").isEnabled(), false);
-  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI and Python observations match.`);
+  console.log(`${summary.wins} wins, ${summary.moves} legal moves, scores ${summary.min}–${summary.max}; browser UI, Python observations, and exported replays match. Clipboard and random deal verified.`);
 } finally {
   await browser?.close();
   server.close();
