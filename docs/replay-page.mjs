@@ -102,3 +102,5 @@ form.addEventListener("submit", async (event) => {
   details.hidden = false;
   deal.focus();
 });
+
+submit.disabled = false;

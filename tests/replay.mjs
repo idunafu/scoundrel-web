@@ -165,6 +165,14 @@ async function checkReplayPage(page, gameUrl, trace, seed, code) {
   const legacyCode = (payload) => "SC1." + Buffer.from(JSON.stringify(payload)).toString("base64url");
   assert.equal(code, legacyCode({ seed, dealId: trace.id, actions: trace.actions }));
 
+  const scriptUrl = (url) => url.pathname.endsWith("/replay-page.mjs");
+  let releaseScript;
+  const scriptGate = new Promise((resolve) => { releaseScript = resolve; });
+  const holdScript = async (route) => {
+    await scriptGate;
+    await route.continue();
+  };
+  await page.context().route(scriptUrl, holdScript);
   const [viewer] = await Promise.all([
     page.waitForEvent("popup"),
     page.getByRole("link", { name: /リプレイ確認/ }).click(),
@@ -178,7 +186,9 @@ async function checkReplayPage(page, gameUrl, trace, seed, code) {
     await viewer.setViewportSize({ width: 360, height: 800 });
     const input = viewer.getByLabel("リプレイコード");
     const check = viewer.getByRole("button", { name: "確認する" });
+    assert.equal(await check.isEnabled(), false);
     await input.fill(` \n${code.slice(0, 70)}\n${code.slice(70)}\n`);
+    releaseScript();
     await check.click();
     await viewer.getByRole("heading", { name: `配札 #${trace.id}` }).waitFor();
     assert.equal(await viewer.locator("#replay-count").textContent(), `${trace.actions.length} 手`);
@@ -207,6 +217,8 @@ async function checkReplayPage(page, gameUrl, trace, seed, code) {
     await viewer.getByText(/カード情報が見つからない/).waitFor();
     assert.deepEqual(await viewer.getByRole("listitem").allTextContents(), ["操作ID 8", "操作ID 3", "操作ID 0"]);
   } finally {
+    releaseScript();
+    await page.context().unroute(scriptUrl, holdScript);
     await viewer.close();
   }
 }

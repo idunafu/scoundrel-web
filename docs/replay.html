@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#141219">
   <title>リプレイ確認 | Scoundrel</title>
   <link rel="stylesheet" href="./style.css?v=3">
-  <script type="module" src="./replay-page.mjs"></script>
+  <script type="module" src="./replay-page.mjs?v=2"></script>
 </head>
 <body>
   <header class="masthead">
@@ -21,7 +21,7 @@
     <form class="board replay-form" id="replay-form">
       <label for="replay-input">リプレイコード</label>
       <textarea id="replay-input" rows="3" placeholder="SC1. で始まるコードを貼り付け" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="replay-status" required></textarea>
-      <button class="button button-gold" type="submit">確認する</button>
+      <button class="button button-gold" type="submit" disabled>確認する</button>
       <p id="replay-status" role="status"></p>
     </form>
 
